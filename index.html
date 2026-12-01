@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mikołaj Trojanowski – portfolio</title>
+<meta name="description" content="Technik informatyk i student Inżynierii Multimediów. Aplikacja na Androida dla seniorów (Kotlin, Compose, Firebase) i animowane filmy w Blenderze i Three.js.">
+<style>
+  :root { --bg:#fff; --ink:#1b1f27; --muted:#5b6472; --accent:#1f4e79; --rule:#d5dbe3; --card:#f5f7fa; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f141b; --ink:#e6eaf0; --muted:#97a1b0; --accent:#7fb2e5; --rule:#273140; --card:#161d27; }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.6 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 56px 22px 40px; }
+  h1 { font-size: 2.3rem; line-height: 1.1; letter-spacing: -.5px; }
+  .role { margin-top: 8px; color: var(--accent); font-weight: 600; font-size: 1.1rem; }
+  .links { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 18px; }
+  a { color: var(--accent); text-underline-offset: 3px; }
+  h2 { margin: 44px 0 14px; font-size: .85rem; text-transform: uppercase; letter-spacing: 1.4px; color: var(--accent); padding-bottom: 6px; border-bottom: 1px solid var(--rule); }
+  p + p { margin-top: 12px; }
+  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+  .card h3 { font-size: 1.1rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; }
+  .card h3 small { font-weight: 400; color: var(--muted); font-size: .85rem; }
+  .card p { margin-top: 8px; }
+  .card p.more { margin-top: 12px; font-size: .92rem; }
+  .tags { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; list-style: none; }
+  code { font-size: .9em; background: var(--card); border: 1px solid var(--rule); border-radius: 4px; padding: 0 5px; }
+  .tags li { font-size: .78rem; color: var(--muted); border: 1px solid var(--rule); border-radius: 99px; padding: 2px 10px; }
+  .skills { display: grid; grid-template-columns: 150px 1fr; gap: 6px 16px; }
+  .skills dt { font-weight: 600; }
+  .note { color: var(--muted); font-size: .9rem; margin-top: 14px; }
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; }
+  @media (max-width: 560px) { h1 { font-size: 1.9rem; } .skills { grid-template-columns: 1fr; gap: 0; } .skills dd { margin-bottom: 10px; } }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <h1>Mikołaj Trojanowski</h1>
+  <div class="role">Technik informatyk · Student Inżynierii Multimediów</div>
+  <div class="links">
+    <a href="https://github.com/trojanowsky">GitHub</a>
+    <a href="mailto:trojanowskyyyy@gmail.com">trojanowskyyyy@gmail.com</a>
+    <span>Lublin</span>
+  </div>
+</header>
+
+<h2>O mnie</h2>
+<p>Dyplomowany technik informatyk (INF.02, INF.03) i student Inżynierii Multimediów na Politechnice Lubelskiej. W projekcie inżynierskim buduję aplikację na Androida dla seniorów i ich rodzin, a obok tworzę animowane filmy w Blenderze i Three.js. Często pracuję z agentami AI (Claude Code).</p>
+<p>Poza kodem zajmuję się grafiką, montażem wideo i dźwiękiem, a do tego rozwijam się jako DJ.</p>
+
+<h2>Projekty</h2>
+
+<div class="card">
+  <h3>Myślę o Tobie <small>2026 · projekt inżynierski · 281 commitów</small></h3>
+  <p>Aplikacja na Androida dla osób starszych i ich rodzin, w dwóch rolach. Senior dostaje przypomnienia o lekach z alarmami lokalnymi, opiekun alerty o zaległej dawce na żywo i łączy się z seniorem kodem, QR lub linkiem (App Links). Panel opiekuna działa też w przeglądarce.</p>
+  <p>Prywatność była częścią projektu od początku: audyt OWASP z poprawkami, rejestr ryzyka i wstępna ocena skutków (DPIA), przechowywanie danych do 24 miesięcy zgodnie z RODO, dane w Europie. Aplikacja jest w przygotowaniu do publikacji w Google Play. Strona zapowiedzi: <a href="https://mysleotobie.pl">mysleotobie.pl</a>.</p>
+  <ul class="tags"><li>Kotlin</li><li>Jetpack Compose</li><li>React</li><li>TypeScript</li><li>Firebase</li><li>RODO</li></ul>
+</div>
+
+<div class="card">
+  <h3>Seria „What if…?” <small>2026 · ponad 30 filmów</small></h3>
+  <p>Krótkie filmy pionowe z bohaterem Kevinem, oparte na prawdziwych danych, ze źródłami przy każdym odcinku. Własny proces: scenariusz i fakty, lektor (ElevenLabs), plik <code>plan.json</code> sterujący scenami w Blenderze (skrypty w Pythonie), a potem liczniki, napisy i interfejs w HTML/GSAP i render do MP4. Zbudowałem bibliotekę setów i rekwizytów oraz audyt fizyki ujęć.</p>
+  <ul class="tags"><li>Blender</li><li>Python</li><li>HTML</li><li>GSAP</li><li>HyperFrames</li><li>ElevenLabs</li></ul>
+  <p class="more"><a href="https://www.youtube.com/@KevinWhatIfLife">Kevin What If? na YouTube</a></p>
+</div>
+
+<div class="card">
+  <h3>Animacje 2D w świecie 3D <small>2026</small></h3>
+  <p>Płaskie postacie 2D w trójwymiarowej scenie, w stylu „papierowym”: ruch co drugą klatkę, światło na kartach, płaskość jako gag. Seria o prawdziwych wydarzeniach historycznych. Obok powstały też inne style: plastelinowa seria bez dialogów i filmy o budowie znanych budowli z klocków.</p>
+  <ul class="tags"><li>Three.js</li><li>Remotion</li><li>JavaScript</li></ul>
+  <p class="more">
+    <a href="https://www.youtube.com/@HistoricalClipsYT">HistoricalClips</a> ·
+    <a href="https://www.youtube.com/@GrimLuckToons">Grim Luck</a> ·
+    <a href="https://www.youtube.com/@BlockByBlockClips">BlockByBlockClips</a> ·
+    <a href="https://www.youtube.com/@BrainyClipsYT">BrainyClips</a>
+  </p>
+</div>
+
+<p class="note">Repozytoria są prywatne. Kod pokażę na prośbę.</p>
+
+<h2>Umiejętności</h2>
+<dl class="skills">
+  <dt>Programowanie</dt><dd>Kotlin, Python, TypeScript i JavaScript, HTML5, CSS3</dd>
+  <dt>Android i web</dt><dd>Jetpack Compose, React, Vite, Firebase (Auth, Firestore, Hosting), Git i GitHub</dd>
+  <dt>3D i animacja</dt><dd>Blender (skrypty w Pythonie), Three.js, GSAP, Remotion, HyperFrames</dd>
+  <dt>Narzędzia i media</dt><dd>Claude Code, ElevenLabs, DaVinci Resolve, Premiere, Photoshop, Illustrator, Audition</dd>
+</dl>
+
+<h2>Wykształcenie</h2>
+<p><strong>Politechnika Lubelska</strong>, Inżynieria multimediów, od października 2023.<br>
+<strong>Zespół Szkół Technicznych im. T. Kościuszki w Radomiu</strong>, technik informatyk (INF.02, INF.03), 2019–2023.</p>
+
+<footer>CV w formacie PDF wyślę na prośbę mailem.</footer>
+
+</main>
+</body>
+</html>
