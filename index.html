@@ -302,6 +302,16 @@
         <p class="cap">ilustracja interfejsu, nie zrzut ekranu</p>
       </div>
     </article>
+
+    <div class="cards" style="grid-template-columns:1fr">
+      <article class="card tilt rv">
+        <span class="badge">Własny projekt</span><span class="badge">AI i automatyzacja</span>
+        <h3>Asystent hurtowni</h3>
+        <p>Program w Node.js, który czyta strony hurtowni i producentów i sam składa karty produktów dla sklepu internetowego, razem z EAN-ami, parametrami i polskim opisem. Korzysta z <strong>Claude API</strong> (ustrukturyzowane odpowiedzi ze schematami Zod), ale model niczego nie rozstrzyga sam: <strong>każda wartość musi mieć dosłowny cytat ze strony, a kod sprawdza, że ten cytat tam naprawdę jest</strong>. EAN przechodzi sumę kontrolną i musi zgadzać się z odczytem strukturalnym.</p>
+        <p>Do tego odporność na prompt injection (polecenia w treści strony są ignorowane), liczenie kosztu za produkt, baza SQLite, automatyzacja przeglądarki w Playwright i testy automatyczne. Sprawdzony na prawdziwym zamówieniu z hurtowni: 22 pozycje, każda z potwierdzonym wariantem.</p>
+        <ul class="tags"><li>Node.js</li><li>Claude API</li><li>Zod</li><li>Playwright</li><li>SQLite</li><li>testy</li></ul>
+      </article>
+    </div>
   </div>
 </section>
 
@@ -420,10 +430,10 @@
     <div class="rv"><span class="eyebrow">05 · Umiejętności</span>
     <h2>Czym pracuję</h2></div>
     <div class="skills">
-      <div class="sk rv" style="--d:1"><h3>// programowanie</h3><ul class="tags"><li>Kotlin</li><li>Java</li><li>Python</li><li>TypeScript</li><li>JavaScript</li><li>Luau</li><li>HTML5</li><li>CSS3</li><li>PowerShell</li></ul></div>
-      <div class="sk rv" style="--d:2"><h3>// android i web</h3><ul class="tags"><li>Jetpack Compose</li><li>React</li><li>Vite</li><li>Node.js</li><li>Firebase</li><li>Gradle</li><li>Git i GitHub</li></ul></div>
+      <div class="sk rv" style="--d:1"><h3>// programowanie</h3><ul class="tags"><li>Kotlin</li><li>Java</li><li>Python</li><li>TypeScript</li><li>JavaScript</li><li>Luau</li><li>HTML5</li><li>CSS3</li><li>SQL (SQLite)</li><li>PowerShell</li></ul></div>
+      <div class="sk rv" style="--d:2"><h3>// android i web</h3><ul class="tags"><li>Jetpack Compose</li><li>React</li><li>Vite</li><li>Node.js</li><li>Playwright</li><li>Firebase</li><li>Gradle</li><li>Git i GitHub</li></ul></div>
       <div class="sk rv" style="--d:3"><h3>// 3d, animacja i gry</h3><ul class="tags"><li>Three.js</li><li>Remotion</li><li>Blender + Python</li><li>GSAP</li><li>HyperFrames</li><li>Roblox Studio</li><li>Rojo</li><li>Open Cloud</li><li>Unity (studia)</li><li>Mixamo</li><li>Poly Haven</li><li>Minecraft (Paper)</li></ul></div>
-      <div class="sk rv" style="--d:4"><h3>// narzędzia i media</h3><ul class="tags"><li>Claude Code</li><li>Codex</li><li>ElevenLabs</li><li>FFmpeg</li><li>OBS Studio</li><li>DaVinci Resolve</li><li>Premiere</li><li>Photoshop</li><li>Illustrator</li><li>Audition</li></ul></div>
+      <div class="sk rv" style="--d:4"><h3>// narzędzia i media</h3><ul class="tags"><li>Claude API</li><li>Claude Code</li><li>Codex</li><li>ElevenLabs</li><li>FFmpeg</li><li>OBS Studio</li><li>DaVinci Resolve</li><li>Premiere</li><li>Photoshop</li><li>Illustrator</li><li>Audition</li></ul></div>
       <div class="sk rv" style="--d:5"><h3>// biuro</h3><ul class="tags"><li>Cały pakiet Microsoft Office 365</li><li>Excel + Power Query</li><li>Word</li><li>PowerPoint</li></ul></div>
       <div class="sk rv" style="--d:6"><h3>// publikacja i social media</h3><ul class="tags"><li>YouTube Studio</li><li>YouTube Data API</li><li>Meta Business Suite</li><li>TikTok</li><li>vidIQ</li></ul></div>
     </div>
