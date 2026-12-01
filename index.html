@@ -95,7 +95,7 @@
   .js .rv.in { opacity: 1; transform: none; }
 
   /* project cards */
-  .feature { display: grid; grid-template-columns: 1.1fr .9fr; gap: 36px; align-items: center; margin-top: 36px; border: 1px solid var(--line); background: linear-gradient(160deg, var(--surface), var(--bg2)); border-radius: 24px; padding: 40px; box-shadow: var(--shadow); }
+  .feature { display: grid; grid-template-columns: 1.1fr .9fr; gap: 36px; align-items: center; margin-top: 36px; border: 1px solid var(--line); background: linear-gradient(160deg, var(--surface), var(--bg2)); border-radius: 24px; padding: 40px; box-shadow: var(--shadow); overflow: hidden; }
   .badge { display: inline-block; font: 600 .74rem var(--mono); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
   .badge.warn { color: #fbbf24; border-color: color-mix(in srgb, #fbbf24 40%, var(--line)); }
   [data-theme="light"] .badge.warn { color: #a16207; }
