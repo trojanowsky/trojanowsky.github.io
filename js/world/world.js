@@ -392,7 +392,6 @@ export async function startWorld({ canvas, sections, reduce = false, mobileHint 
       tmp2.copy(tmp).lerp(sg.la, wA).lerp(sg.lb, wB); tLook.copy(tmp2);
     }
     if (!reduce && mode === 'desktop') { smx += (mx - smx) * Math.min(1, dt * 2.5); smy += (my - smy) * Math.min(1, dt * 2.5); tPos.x += smx * 0.25; tPos.y -= smy * 0.12; tLook.x += smx * 0.4; }
-    if (!reduce) tPos.y += Math.sin(t * 0.6) * 0.03;
     if (first || reduce) { cam.copy(tPos); look.copy(tLook); first = false; }
     else { const k = 1 - Math.exp(-dt * 7); cam.lerp(tPos, k); look.lerp(tLook, k); }
     camera.position.copy(cam); camera.lookAt(look);

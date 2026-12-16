@@ -136,10 +136,21 @@ export function createSky(scene, renderer, { shadows = true, shadowSize = 2048 }
   }
 
   /** Keep the sky, horizon tree line and the sun's shadow frustum centred on what the camera looks at. */
+  // the shadow frustum moves in whole shadow-map texels: a sub-texel shift (camera sway, a slow glide) would make every
+  // shadow edge on the ground shimmer
+  const ax = new THREE.Vector3(), ay = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), snapped = new THREE.Vector3();
+  const texel = shadows ? (sun.shadow.camera.right - sun.shadow.camera.left) / shadowSize : 0;
   function follow(target, elev) {
     const d = elev < -2 ? moonDir.copy(sunDir).multiplyScalar(-1).setY(Math.abs(sunDir.y) + 0.6).normalize() : sunDir;
-    sun.position.copy(target).addScaledVector(d, 70);
-    sun.target.position.copy(target);
+    snapped.copy(target);
+    if (texel > 0) {
+      ax.crossVectors(up, d); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); ax.normalize(); ay.crossVectors(d, ax).normalize();
+      const a = target.dot(ax), b = target.dot(ay), c = target.dot(d);
+      const sa = Math.round(a / texel) * texel, sb = Math.round(b / texel) * texel;
+      snapped.copy(ax).multiplyScalar(sa).addScaledVector(ay, sb).addScaledVector(d, c);
+    }
+    sun.position.copy(snapped).addScaledVector(d, 70);
+    sun.target.position.copy(snapped);
     dome.position.copy(target); stars.position.copy(target);
     rings.forEach((R) => { R.mesh.position.set(target.x, target.y + R.h * 0.5 - 14, target.z); });
   }
