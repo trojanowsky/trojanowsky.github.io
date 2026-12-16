@@ -328,7 +328,7 @@ gl_FragColor = vec4(rgbP / max(aOut, 1e-4), aOut);`);
 }
 
 // planar reflection for a flat water mesh (horizontal, at local y = level)
-function attachMirror(mesh, mat, level, scale = 0.5) {
+function attachMirror(mesh, mat, level, scale = 0.5, perf = null) {
   const U = mat.userData.U;
   const rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
   rt.texture.generateMipmaps = false;
@@ -336,10 +336,18 @@ function attachMirror(mesh, mat, level, scale = 0.5) {
   const nrm = new THREE.Vector3(), mp = new THREE.Vector3(), cp = new THREE.Vector3(), rot = new THREE.Matrix4(), look = new THREE.Vector3(), view = new THREE.Vector3(), target = new THREE.Vector3();
   const plane = new THREE.Plane(), clip = new THREE.Vector4(), q = new THREE.Vector4(), tm = U.uMirrorM.value;
   U.uMirror.value = rt.texture;
+  // the mirror is a second render of the whole scene: at rest it is refreshed only when the camera has moved a bit or every 250 ms
+  const lastPos = new THREE.Vector3(1e9, 0, 0), lastDir = new THREE.Vector3(), dir = new THREE.Vector3(); let lastT = 0;
   mesh.onBeforeRender = (renderer, scene, camera) => {
     if (mirrorBusy) return;
+    if (perf && !perf.mirror) { U.uUseMirror.value = 0; return; }
+    const now = performance.now();
+    camera.getWorldDirection(dir);
+    if (perf && perf.still && U.uUseMirror.value === 1 && now - lastT < 250 && lastPos.distanceToSquared(camera.position) < 0.0004 && lastDir.dot(dir) > 0.99995) return;
+    lastT = now; lastPos.copy(camera.position); lastDir.copy(dir);
+    const sc = perf ? perf.mirrorScale : scale;
     renderer.getDrawingBufferSize(size);
-    const w = Math.max(64, Math.round(size.x * scale)), h = Math.max(64, Math.round(size.y * scale));
+    const w = Math.max(64, Math.round(size.x * sc)), h = Math.max(64, Math.round(size.y * sc));
     if (rt.width !== w || rt.height !== h) rt.setSize(w, h);
     mp.set(0, level, 0).applyMatrix4(mesh.matrixWorld);
     rot.extractRotation(mesh.matrixWorld); nrm.set(0, 1, 0).applyMatrix4(rot).normalize();
@@ -720,7 +728,7 @@ async function pond(ctx) {
   // water
   const wm = waterMaterial({ shallow: '#2e2e1a', deep: '#0a110c', murk: 4.2, normal: 0.07, scale: 0.22, drops: true, forest: '#17221a', treeLine: 0.3, distort: 0.025, edge: 0.05 });
   const water = new THREE.Mesh(waterGrid({ ...box, step: 0.2, level: LV, terrain }), wm); water.renderOrder = 2; water.receiveShadow = true;
-  if (hi) attachMirror(water, wm, LV, 0.5);
+  if (hi) attachMirror(water, wm, LV, 0.5, ctx.perf);
   group.add(water);
   const { bed, band } = shoreMeshes({ ...box, step: 0.22, level: LV, terrain, wetTop: 0.42, tint: '#8a8272', bandTint: '#8a7658' });
   group.add(bed, band);
@@ -943,7 +951,7 @@ async function lake(ctx) {
   const B = { x0: shore.box.x0 - 2, x1: shore.box.x1 + 2, z0: shore.box.z0 - 2, z1: shore.box.z1 + 2 };
   const wm = waterMaterial({ shallow: '#3e4a34', deep: '#0d1c1c', murk: 1.6, normal: 0.17, scale: 0.13, glitter: 7, glitLobe: 9, forest: '#1d2a20', treeLine: 0.12, distort: 0.06, edge: 0.07 });
   const water = new THREE.Mesh(waterGrid({ ...B, step: hi ? 0.45 : 0.8, level: LV, terrain }), wm); water.renderOrder = 2; water.receiveShadow = true;
-  if (hi) attachMirror(water, wm, LV, 0.5);
+  if (hi) attachMirror(water, wm, LV, 0.5, ctx.perf);
   group.add(water);
   const { bed, band } = shoreMeshes({ ...B, step: hi ? 0.45 : 0.7, level: LV, terrain, wetTop: 0.32, maxDepth: 1.6, tint: '#a89a80', bandTint: '#8e7c60' });
   group.add(bed, band);
@@ -1173,7 +1181,7 @@ async function waterfall(ctx) {
   wm.userData.U.uImpact.value.set(impact.x, impact.z, 0.28, 1.6);
   const pbox = { x0: pc[0] - 8, x1: pc[0] + 8, z0: pc[1] - 8, z1: pc[1] + 8 };
   const water = new THREE.Mesh(waterGrid({ ...pbox, step: 0.2, level: LV, terrain, flow: flowF, foam: foamF }), wm); water.renderOrder = 2; water.receiveShadow = true;
-  if (hi) attachMirror(water, wm, LV, 0.5);
+  if (hi) attachMirror(water, wm, LV, 0.5, ctx.perf);
   group.add(water);
   const { bed, band } = shoreMeshes({ ...pbox, step: 0.25, level: LV, terrain, wetTop: 0.6, tint: '#8c8676', bandTint: '#746a5a' });
   group.add(bed, band);

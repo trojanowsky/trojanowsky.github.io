@@ -24,14 +24,35 @@ const STAGE = { x: 5, z: -12 };
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 const sstep = (x, a, b) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(() => r(), { timeout: 120 }) : setTimeout(r, 16)));
+// what GPU is this? read once from a throwaway context, so the real one can be made with the right settings
+function gpuName() {
+  try {
+    const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return null;
+    const e = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = String((e && gl.getParameter(e.UNMASKED_RENDERER_WEBGL)) || gl.getParameter(gl.RENDERER) || '');
+    const l = gl.getExtension('WEBGL_lose_context'); if (l) l.loseContext();
+    return r;
+  } catch (err) { return ''; }
+}
 const todOf = (s) => Array.isArray(s.tod) ? mixTOD(TOD[s.tod[0]], TOD[s.tod[1]], s.tod[2]) : TOD[s.tod];
 
 export async function startWorld({ canvas, sections, reduce = false, mobileHint = false, onStatus = () => {}, onFirstFrame = () => {}, onTooSlow = () => {} }) {
   const coarse = mobileHint || matchMedia('(pointer: coarse)').matches;
-  const high = !coarse && (navigator.hardwareConcurrency || 4) >= 4;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', stencil: false });
+  // quality tier: 'high' (discrete GPU), 'mid' (laptop/integrated GPU: desktop view, light content), 'low' (phones)
+  const gpu = gpuName();
+  const forced = (location.search.match(/[?&]q=(high|mid|low)\b/) || [])[1]; // ?q=mid etc. for testing a quality tier
+  if (gpu === null) throw new Error('no WebGL');
+  if (!forced && /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gpu)) throw new Error('software rendering: ' + gpu);
+  const integrated = /intel|uhd|iris|hd graphics|mali|adreno|powervr|apple|radeon\(tm\) graphics|radeon graphics|vega \d|\d{3}m graphics/i.test(gpu) && !/\barc\b|nvidia|geforce|rtx|gtx|radeon rx/i.test(gpu);
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  const tier = forced || (coarse ? 'low' : (integrated || cores < 4 || mem < 4) ? 'mid' : 'high');
+  const high = tier === 'high';
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: high ? 'high-performance' : 'default', stencil: false });
   renderer.shadowMap.enabled = high; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; // refreshed by the loop: every frame in motion, a few times a second at rest
   const ctx = makeCtx({ renderer, quality: high ? 'high' : 'low' });
+  ctx.perf = { mirror: high, mirrorScale: 0.5, still: false }; // water mirrors read this; the loop lowers it when frames are slow
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1200);
   const sky = createSky(scene, renderer, { shadows: high, shadowSize: 2048 });
@@ -279,7 +300,8 @@ export async function startWorld({ canvas, sections, reduce = false, mobileHint 
       const a = S[i], b = S[i + 1], va = viewOf(a), vb = viewOf(b);
       const pts = [va.pos, toWorld(a, -4, 2.6, -14), toWorld(a, -8.5, 3.6, -27), toWorld(a, -13, 4.4, -42), toWorld(b, 0, 3.2, 22), toWorld(b, 0, 2.4, 9), vb.pos];
       pts.forEach((p, k) => { if (k > 0 && k < pts.length - 1) p.y = Math.max(p.y, heightAt(p.x, p.z) + 2.2); });
-      segs.push({ pos: new THREE.CatmullRomCurve3(pts, false, 'centripetal'), la: va.look, lb: vb.look });
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal'); curve.arcLengthDivisions = 400;
+      segs.push({ pos: curve, len: curve.getLength(), la: va.look, lb: vb.look });
     }
   }
 
@@ -324,38 +346,55 @@ export async function startWorld({ canvas, sections, reduce = false, mobileHint 
   function resize() {
     W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight;
     const m = W / H < 0.85 || W < 720 ? 'mobile' : 'desktop';
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, high ? (dprCap) : 1.25));
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, dprCap) * rScale);
     renderer.setSize(W, H, false);
     if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(W, H); }
     camera.aspect = W / H; camera.fov = m === 'mobile' ? 65 : 50; camera.updateProjectionMatrix();
     if (m !== mode || !segs.length) { mode = m; buildPaths(); }
     measure(); needs = true;
   }
-  let dprCap = 1.6;
+  let dprCap = high ? 1.6 : tier === 'mid' ? 1 : 1.25, rScale = 1;
 
   /* ---------- per frame ---------- */
   const cam = new THREE.Vector3(), look = new THREE.Vector3(), tPos = new THREE.Vector3(), tLook = new THREE.Vector3(), tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3();
   let want = 1;
-  let curU = 0, first = true, mx = 0, my = 0, smx = 0, smy = 0, lastEnv = 0;
+  let curU = 0, curRaw = 0, first = true, mx = 0, my = 0, smx = 0, smy = 0, lastEnv = 0;
+  // the camera glides after the scroll instead of jumping with it: a critically damped follow with a speed limit in metres per second
+  let su = 0, sv = 0;
+  const GLIDE = { time: 0.9, mps: 22, mpsMobile: 24 };
+  function glide(target, dt) {
+    if (first || reduce) { su = target; sv = 0; return su; }
+    const seg = segs[Math.min(N - 2, Math.max(0, Math.floor(su)))];
+    const far = Math.max(1, 1.8 * (Math.abs(target - su) - 0.5)); // a jump across many places (menu, rail) may go faster
+    const maxV = (mode === 'mobile' ? GLIDE.mpsMobile : GLIDE.mps) * far / (seg ? seg.len : 100);
+    const T = GLIDE.time, w = 2 / T, x = w * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const maxC = maxV * T; let change = Math.max(-maxC, Math.min(maxC, su - target));
+    const goal = su - change, tmpv = (sv + w * change) * dt;
+    sv = (sv - w * tmpv) * e; let out = goal + (change + tmpv) * e;
+    if ((target - su > 0) === (out > target)) { out = target; sv = 0; }
+    su = out; return su;
+  }
   const env = { camera, tod: null, night: false };
   function frame(t, dt) {
-    const u = progress(); curU = u;
+    const raw = progress();
+    // make sure what we are heading to is being built; build forward in order
+    want = Math.max(want, Math.min(N - 1, Math.ceil(raw) + 1));
+    const u = glide(raw, dt); curU = u; curRaw = raw;
     const i = Math.min(N - 2, Math.floor(u)), f = u - i;
-    // make sure what we are near is being built; build forward in order
-    want = Math.max(want, Math.min(N - 1, Math.ceil(u) + 1));
     if (u >= N - 1) { const v = viewOf(S[N - 1]); tPos.copy(v.pos); tLook.copy(v.look); }
     else {
       const sg = segs[i];
-      sg.pos.getPoint(f, tPos);
+      // even speed along the path (arc length), eased in and out by the glide
+      sg.pos.getPointAt(f, tPos);
       // look: station target near the ends, ahead along the path in the middle
-      sg.pos.getPoint(Math.min(1, f + 0.08), tmp); tmp.y -= 0.4;
+      sg.pos.getPointAt(Math.min(1, f + 0.08), tmp); tmp.y -= 0.4;
       const wA = 1 - sstep(f, 0.0, 0.35), wB = sstep(f, 0.62, 1.0);
       tmp2.copy(tmp).lerp(sg.la, wA).lerp(sg.lb, wB); tLook.copy(tmp2);
     }
     if (!reduce && mode === 'desktop') { smx += (mx - smx) * Math.min(1, dt * 2.5); smy += (my - smy) * Math.min(1, dt * 2.5); tPos.x += smx * 0.25; tPos.y -= smy * 0.12; tLook.x += smx * 0.4; }
     if (!reduce) tPos.y += Math.sin(t * 0.6) * 0.03;
     if (first || reduce) { cam.copy(tPos); look.copy(tLook); first = false; }
-    else { const k = 1 - Math.exp(-dt * 4.5); cam.lerp(tPos, k); look.lerp(tLook, k); }
+    else { const k = 1 - Math.exp(-dt * 7); cam.lerp(tPos, k); look.lerp(tLook, k); }
     camera.position.copy(cam); camera.lookAt(look);
 
     // time of day
@@ -391,37 +430,56 @@ export async function startWorld({ canvas, sections, reduce = false, mobileHint 
     });
   }
 
-  /* ---------- loop with adaptive quality ---------- */
-  let enabled = true, needs = true, raf = 0, last = performance.now(), t = 0, fpsAcc = 0, fpsN = 0, checked = 0;
+  /* ---------- loop: frame cap and adaptive quality ---------- */
+  // 60 fps while something moves, 30 at rest (the water, fire and leaves still animate), never faster than the screen.
+  // Quality goes down step by step while frames stay slow, at any time, not only at the start.
+  let enabled = true, needs = true, raf = 0, last = performance.now(), lastDraw = 0, t = 0, lastShadow = 0, lastMove = 0, lastActive = 0;
+  let winN = 0, winT = 0, winMoving = null, cool = 0, stalls = 0, step = 0, slowWins = 0, severe = 0;
+  const steps = high
+    ? [() => dprCap > 1 && ((dprCap = 1), resize(), true), () => ((ctx.perf.mirrorScale = 0.3), true), () => { renderer.shadowMap.enabled = false; sky.sun.castShadow = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); return true; },
+       () => composer && ((composer = null), true), () => ((ctx.perf.mirror = false), true), () => ((rScale = 0.8), resize(), true), () => ((rScale = 0.65), resize(), true)]
+    : [() => dprCap > 1 && ((dprCap = 1), resize(), true), () => ((rScale = 0.8), resize(), true), () => ((rScale = 0.65), resize(), true)];
+  function degrade() { while (step < steps.length) { if (steps[step++]()) return true; } return false; }
   function loop(now) {
     raf = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (!enabled || document.hidden) return;
+    if (!enabled || document.hidden) { last = lastDraw = now; return; }
     if (reduce && !needs) return;
+    const moving = needs || now - lastScroll < 1200 || now - lastMove < 900 || Math.abs(curRaw - curU) > 0.002;
+    if (moving) lastActive = now;
+    const cap = moving ? 60 : now - lastActive < 8000 ? 30 : 20; // reading a panel for a while: 20 fps is plenty for water and leaves
+    if (now - lastDraw < 1000 / cap - 3) return;
+    const gap = now - lastDraw; lastDraw = now;
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
     t += dt;
+    ctx.perf.still = !moving;
     frame(t, dt);
     needs = false;
+    if (renderer.shadowMap.enabled && (moving || now - lastShadow > 250)) { renderer.shadowMap.needsUpdate = true; lastShadow = now; }
     if (composer) composer.render(); else renderer.render(scene, camera);
-    if (onFirstFrame) { const cb = onFirstFrame; onFirstFrame = null; cb(); }
-    // adapt once or twice: if the frame rate is poor, drop resolution, then bloom and shadows
-    if (!reduce && checked < 3) {
-      if (busy > 0 || now - lastBusy < 1500) { fpsAcc = 0; fpsN = 0; } // don't judge the GPU while places are being built
-      fpsAcc += dt; fpsN++;
-      if (fpsAcc > 3) {
-        const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; checked++;
-        if (checked === 3 && fps < 20) { enabled = false; onTooSlow(); return; }
-        if (fps < 40) {
-          if (dprCap > 1) { dprCap = 1; resize(); }
-          else { if (composer) { composer = null; } renderer.shadowMap.enabled = false; sky.sun.castShadow = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
-        }
-      }
+    if (onFirstFrame) { const cb = onFirstFrame; onFirstFrame = null; cb(); cool = now + 2500; }
+    if (reduce) return;
+    // judge real frame times (not the clamped animation step); building a place can stall one frame, never five in a row
+    if (gap > 1500 && now > cool) { if (++severe >= 5) { enabled = false; onTooSlow(); } return; } // under 1 fps for seconds: no setting will save it
+    severe = 0;
+    if (busy > 0 || now - lastBusy < 1500 || now < cool) { winN = 0; winT = 0; stalls = 0; return; }
+    // a single long frame (a shader compiling, the page laying out) says nothing about the GPU; a run of them does
+    if (gap > 250) { if (++stalls >= 4) { stalls = 0; if (!degrade()) { enabled = false; onTooSlow(); } cool = now + 2000; } return; }
+    stalls = 0;
+    if (winMoving !== moving) { winMoving = moving; winN = 0; winT = 0; }
+    winN++; winT += gap;
+    if (winT > 2500) {
+      const fps = winN * 1000 / winT; winN = 0; winT = 0;
+      if (fps >= (moving ? 42 : cap - 8)) { slowWins = 0; return; }
+      if (++slowWins < 2 && fps >= 12) return; // two slow windows in a row before giving anything up
+      slowWins = 0; cool = now + 2000;
+      if (!degrade() && fps < 12) { enabled = false; onTooSlow(); }
     }
   }
 
   let lastScroll = 0, far = null;
   const onScroll = () => { needs = true; lastScroll = performance.now(); };
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); enabled = false; onTooSlow(); });
-  const onMove = (e) => { mx = (e.clientX / W - 0.5) * 2; my = (e.clientY / H - 0.5) * 2; };
+  const onMove = (e) => { mx = (e.clientX / W - 0.5) * 2; my = (e.clientY / H - 0.5) * 2; lastMove = performance.now(); };
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', resize);
   if (!reduce) addEventListener('pointermove', onMove, { passive: true });
@@ -445,7 +503,8 @@ export async function startWorld({ canvas, sections, reduce = false, mobileHint 
       // everything gets built in order; regions near the camera first come naturally, the rest follow with pauses
       await new Promise((r) => setTimeout(r, k === 1 ? 1200 : 60));
       // regions far ahead are built only while the visitor isn't scrolling (building blocks the page briefly)
-      while (!enabled || (k > want + 1 && performance.now() - lastScroll < 900)) await new Promise((r) => setTimeout(r, 250));
+      // phones build only what is just ahead (data, battery, memory); computers build ahead while the visitor isn't scrolling
+      while (!enabled || (tier === 'low' && k > want + 1) || (k > want + 1 && performance.now() - lastScroll < 900)) await new Promise((r) => setTimeout(r, 250));
       onStatus(k > want ? 'ready' : 'loading'); await idle(); await buildRegion(k); buildPaths();
     }
     onStatus('ready');
