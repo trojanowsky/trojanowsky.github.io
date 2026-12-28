@@ -103,7 +103,7 @@ function startForest() {
   status.textContent = L('ładowanie lasu…', 'loading the forest…');
   starting = import('./world/world.js')
     .then((m) => m.startWorld({
-      canvas: $('#world'), sections, reduce,
+      canvas: $('#world'), sections: sections.filter((s) => !('stay' in s.dataset)), reduce, // data-stay: another panel at the same place, the camera stays
       onFirstFrame: () => root.classList.add('has3d'),
       onStatus: (s) => { status.textContent = s === 'ready' ? '' : L('ładowanie lasu…', 'loading the forest…'); },
       onTooSlow: () => { set3d(false, false); say(L('Las 3D wyłączony: ten komputer nie daje rady płynnie go wyświetlić.', 'The 3D forest is off: this device can’t render it smoothly.')); },

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://trojanowsky.github.io/sitemap.xml
